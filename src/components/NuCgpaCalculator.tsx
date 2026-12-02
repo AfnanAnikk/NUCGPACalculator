@@ -349,7 +349,7 @@ export function NuCgpaCalculator() {
             {isLoading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Fetching Result...</span>
+                <span>Calculating...</span>
               </>
             ) : (
               <>

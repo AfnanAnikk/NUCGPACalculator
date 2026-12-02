@@ -40,19 +40,35 @@ async function postToNuPortal(
   url: string,
   params: URLSearchParams,
 ): Promise<Response> {
+  const origin = new URL(url).origin;
   return fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
+      Accept:
+        "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "en-US,en;q=0.9",
       "User-Agent":
-        "Mozilla/5.0 (compatible; NUCGPACalculator/1.0; +https://vercel.app)",
-      Referer: "http://result.nu.ac.bd/",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      Origin: origin,
+      Referer: `${origin}/`,
     },
     body: params.toString(),
     redirect: "manual",
     cache: "no-store",
     signal: AbortSignal.timeout(NU_PORTAL_CONFIG.timeoutMs),
   });
+}
+
+function isTimeoutError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  if (err.name === "TimeoutError" || err.name === "AbortError") return true;
+  const cause = (err as { cause?: { code?: string } }).cause;
+  return (
+    cause?.code === "UND_ERR_CONNECT_TIMEOUT" ||
+    cause?.code === "ETIMEDOUT" ||
+    cause?.code === "UND_ERR_HEADERS_TIMEOUT"
+  );
 }
 
 function buildPortalParams(
@@ -77,6 +93,38 @@ function buildPortalParams(
   return params;
 }
 
+async function postWithUrlAndFieldFallback(values: {
+  roll: string;
+  reg: string;
+  examYear: string;
+}): Promise<Response> {
+  const urlsToTry = [NU_PORTAL_CONFIG.targetUrl];
+  if (NU_PORTAL_CONFIG.targetUrl.startsWith("http://")) {
+    urlsToTry.push(NU_PORTAL_CONFIG.targetUrl.replace("http://", "https://"));
+  }
+
+  let lastError: unknown;
+  for (const url of urlsToTry) {
+    try {
+      let response = await postToNuPortal(
+        url,
+        buildPortalParams(NU_PORTAL_CONFIG.fields, values),
+      );
+      if (response.status >= 500) {
+        response = await postToNuPortal(
+          url,
+          buildPortalParams(NU_PORTAL_CONFIG.fallbackFields, values),
+        );
+      }
+      return response;
+    } catch (err) {
+      lastError = err;
+      console.error(`[NU Portal Fetch Error] (${url}):`, err);
+    }
+  }
+  throw lastError;
+}
+
 async function fetchNuResultPage(values: {
   roll: string;
   reg: string;
@@ -86,17 +134,7 @@ async function fetchNuResultPage(values: {
   | { ok: false; status: 404 | 502; error: string }
 > {
   try {
-    let response = await postToNuPortal(
-      NU_PORTAL_CONFIG.targetUrl,
-      buildPortalParams(NU_PORTAL_CONFIG.fields, values),
-    );
-
-    if (response.status >= 500) {
-      response = await postToNuPortal(
-        NU_PORTAL_CONFIG.targetUrl,
-        buildPortalParams(NU_PORTAL_CONFIG.fallbackFields, values),
-      );
-    }
+    const response = await postWithUrlAndFieldFallback(values);
 
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location") ?? "";
@@ -152,13 +190,10 @@ async function fetchNuResultPage(values: {
     const html = await response.text();
     return { ok: true, html };
   } catch (err) {
-    const isTimeout =
-      err instanceof Error &&
-      (err.name === "TimeoutError" || err.name === "AbortError");
     return {
       ok: false,
       status: 502,
-      error: isTimeout
+      error: isTimeoutError(err)
         ? "NU result server timed out. Please try again in a moment."
         : "Failed to connect to the NU result server. Please try again later.",
     };
