@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NU CGPA Calculator
 
-## Getting Started
+A Vercel-ready Next.js (App Router, TypeScript, Tailwind CSS) web application that fetches National University (NU) exam results directly from `result.nu.ac.bd`, computes credit-weighted CGPA on the 4.00 NU scale, and stores every looked-up student in Neon Postgres without duplicate rows.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Server-side NU Result Fetching (`POST /api/result`):** Posts form-urlencoded parameters to `http://result.nu.ac.bd/result_show.php`, parses student info and course grades with `cheerio`, computes credit-weighted CGPA, and returns clean HTTP errors (`400`, `404`, `422`, `502`).
+- **Deduplicated Neon Postgres Storage:** Upserts results using `ON CONFLICT (roll, registration, exam_year) DO UPDATE` in `student_results`.
+- **Protected CSV Export (`GET /api/export?key=<ADMIN_SECRET>`):** Exports all stored students ranked by `cgpa DESC, roll ASC` as `nu_collected_results.csv`.
+- **Dark-mode Minimal Card UI:** Centered `#141416` card on `#0a0a0c` canvas with cyan header banner, 3-field form, loading feedback, scrollable course grade table, one-click PDF download & print stylesheet, and reset control.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Install dependencies:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   ```bash
+   npm install
+   ```
 
-## Learn More
+2. Configure environment variables (see `.env.example`):
 
-To learn more about Next.js, take a look at the following resources:
+   ```bash
+   cp .env.example .env.local
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   Set `DATABASE_URL` (Neon Postgres connection string) and `ADMIN_SECRET`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+3. Apply the database schema (`schema.sql`) to your Neon database:
 
-## Deploy on Vercel
+   ```bash
+   psql "$DATABASE_URL" -f schema.sql
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+4. Run locally:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   ```bash
+   npm run dev
+   ```
+
+## Vercel Deployment
+
+1. Push this directory to GitHub and import into Vercel (or deploy via `vercel`).
+2. Attach **Neon Postgres** from the Vercel Marketplace (sets `DATABASE_URL`).
+3. Run `schema.sql` against the Neon database via the Neon SQL Editor or `psql`.
+4. Add `ADMIN_SECRET` in Vercel Project Settings -> Environment Variables.
+5. Export collected results anytime via:
+
+   ```text
+   GET https://<your-domain>/api/export?key=<ADMIN_SECRET>
+   ```
