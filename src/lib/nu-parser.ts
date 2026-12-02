@@ -20,6 +20,7 @@ const NOT_FOUND_PATTERNS = [
   /data\s+not\s+found/i,
   /no\s+result\s+found/i,
   /result\s+not\s+found/i,
+  /registra?tion\s+not\s+found/i,
   /wrong\s+registra?tion/i,
   /please\s+input\s+correct\s+data/i,
   /invalid\s+(?:roll|reg|registration|exam)/i,

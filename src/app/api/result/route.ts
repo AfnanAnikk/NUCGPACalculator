@@ -11,19 +11,18 @@ const NU_PORTAL_CONFIG = {
   targetUrl:
     process.env.NU_RESULT_URL || "http://result.nu.ac.bd/result_show.php",
   fields: {
-    roll: process.env.NU_FIELD_ROLL || "roll_number",
-    reg: process.env.NU_FIELD_REG || "reg_no",
+    roll: process.env.NU_FIELD_ROLL || "roll",
+    reg: process.env.NU_FIELD_REG || "reg",
     examYear: process.env.NU_FIELD_EXAM_YEAR || "exm_year",
-  },
-  // Live result.nu.ac.bd currently expects `roll`, `reg`, `exm_year`, and `exm_code`;
-  // used automatically as a fallback if the primary field names return HTTP 5xx.
-  livePortalFallbackFields: {
-    roll: "roll",
-    reg: "reg",
-    examYear: "exm_year",
     extra: {
       exm_code: process.env.NU_EXAM_CODE || "2201",
     },
+  },
+  // Fallback field names in case a portal endpoint expects roll_number/reg_no.
+  fallbackFields: {
+    roll: "roll_number",
+    reg: "reg_no",
+    examYear: "exm_year",
   },
   timeoutMs: 15_000,
 } as const;
@@ -95,7 +94,7 @@ async function fetchNuResultPage(values: {
     if (response.status >= 500) {
       response = await postToNuPortal(
         NU_PORTAL_CONFIG.targetUrl,
-        buildPortalParams(NU_PORTAL_CONFIG.livePortalFallbackFields, values),
+        buildPortalParams(NU_PORTAL_CONFIG.fallbackFields, values),
       );
     }
 

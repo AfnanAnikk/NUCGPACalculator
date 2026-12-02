@@ -164,6 +164,57 @@ test("parseNuResultHtml classifies NU not-found and unparseable responses cleanl
   if (!garbled.ok) assert.equal(garbled.reason, "parse_error");
 });
 
+test("parseNuResultHtml handles live result_show.php malformed nested table layout", () => {
+  const liveLayoutHtml = `
+    <html><body>
+      <div style="width:60%; margin:auto;">
+        <table width="100%" align="center" id="customers">
+          <tr bgcolor="#FFFFFF">
+            <td><strong> Name of Student </strong></td>
+            <td><b>SAMPLE STUDENT</b></td>
+          </tr>
+          <tr bgcolor="#FFFFFF">
+            <td>Exam. Roll </td>
+            <td>9000001</td>
+          </tr>
+          <tr bgcolor="#FFFFFF">
+            <td>Registration No. </td>
+            <td>24000000001</td>
+          </tr>
+          <tr bgcolor="#FFFFFF">
+            <td><strong>Result</strong></td>
+            <td>Promoted          </td>
+          </tr>
+        </table>
+        <table width="100%" align="center">
+          <tr><td><strong>Course-wise Letter Grade</strong></td></tr>
+          <tr><td></td></tr>
+          <table border="0" width="100%" id="customers">
+            <tr><td><b>Course Code</b></td><td><b>Obtained Grade</b></td></tr>
+            <tr><td>8211571</td><td>B+</td></tr>
+            <tr><td>8212551</td><td>C+</td></tr>
+            <tr><td>8216651</td><td>C+</td></tr>
+            <tr><td>8216652</td><td>A+</td></tr>
+          </table>
+        </table>
+      </div>
+    </body></html>
+  `;
+
+  const parsed = parseNuResultHtml(liveLayoutHtml);
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+
+  assert.equal(parsed.data.name, "SAMPLE STUDENT");
+  assert.equal(parsed.data.status, "Promoted");
+  assert.deepEqual(parsed.data.courses, [
+    { code: "8211571", grade: "B+" },
+    { code: "8212551", grade: "C+" },
+    { code: "8216651", grade: "C+" },
+    { code: "8216652", grade: "A+" },
+  ]);
+});
+
 test("buildResultPdfDocument generates valid single and multi-page PDF bytes", () => {
   const courses = calculateCgpa([
     { code: "8211571", grade: "A+" },
