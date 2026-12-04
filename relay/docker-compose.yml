@@ -1,0 +1,20 @@
+services:
+  nu-relay:
+    build: .
+    container_name: nu-relay
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      PORT: "4000"
+      UPSTREAM_NU_URL: "http://result.nu.ac.bd/result_show.php"
+      # Optional: set the same secret in Vercel as NU_RELAY_SECRET
+      RELAY_SECRET: "${RELAY_SECRET:-}"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: nu-cloudflared
+    restart: unless-stopped
+    depends_on:
+      - nu-relay
+    command: tunnel --no-autoupdate --url http://nu-relay:4000

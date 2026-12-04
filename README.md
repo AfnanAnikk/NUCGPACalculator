@@ -48,3 +48,15 @@ A Vercel-ready Next.js (App Router, TypeScript, Tailwind CSS) web application th
    ```text
    GET https://<your-domain>/api/export?key=<ADMIN_SECRET>
    ```
+
+## Cloudflare Tunnel Relay (If Vercel IPs Are Blocked by NU)
+
+If `result.nu.ac.bd` drops connections from Vercel's cloud IPs, run the included zero-dependency Docker relay + Cloudflare Tunnel on your local machine (or any BD VPS):
+
+```bash
+cd relay
+docker compose up -d --build
+docker compose logs -f cloudflared
+```
+
+Copy the printed `https://....trycloudflare.com` URL, set `NU_RESULT_URL="https://<your-tunnel-url>/result_show.php"` in Vercel **Environment Variables**, and redeploy.
